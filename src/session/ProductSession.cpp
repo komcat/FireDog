@@ -154,7 +154,7 @@ void ProductSession::SaveProduct()
         if (e.role == "positions") {
             SaveSavedPositionsFile(path, positions_, e.uid, posVariants_);
         } else if (e.role == "recipes") {
-            SaveRecipesTo(path, e.uid);
+            SaveRecipesTo(path, e.uid);   // records revisions as "save product"
         } else if (e.role == "programs") {
             SaveProgramsTo(path, e.uid);
         } else if (e.role == "alignments") {
@@ -310,6 +310,7 @@ void ProductSession::SaveMaps()
 
 void ProductSession::LoadRecipesFromDisk()
 {
+    recipeNotes_.clear();   // a reload discards the edits, and the notes about them
     if (product_.Loaded()) {
         const ManifestFile* e = product_.Entry("recipes");
         if (e) {
@@ -335,10 +336,120 @@ void ProductSession::LoadRecipesFromDisk()
     RebaselineRecipes();
 }
 
+// ---- Recipe revisions --------------------------------------------------------
+
+std::string ProductSession::RecipeHistoryDir() const
+{
+    if (product_.Loaded()) return product_.Dir() + "/recipe_history";
+    return MachinePath("config/recipe_history");
+}
+
+int ProductSession::RecipeRevisionCount(const std::string& uid) const
+{
+    const std::string dir = RecipeHistoryDir();
+    if (dir != recipeRevCountDir_) {
+        recipeRevCountDir_ = dir;
+        recipeRevCount_.clear();
+    }
+    const auto it = recipeRevCount_.find(uid);
+    if (it != recipeRevCount_.end()) return it->second;
+    const int n = CountRecipeRevisions(RecipeHistoryFile(dir, uid));
+    recipeRevCount_[uid] = n;
+    return n;
+}
+
+void ProductSession::SetRecipeRevisionNote(const std::string& uid, const std::string& note)
+{
+    if (note.empty()) recipeNotes_.erase(uid);
+    else              recipeNotes_[uid] = note;
+}
+
+std::string ProductSession::RecipeRevisionNote(const std::string& uid) const
+{
+    const auto it = recipeNotes_.find(uid);
+    return it == recipeNotes_.end() ? std::string() : it->second;
+}
+
+bool ProductSession::RestoreRecipeRevision(const RecipeRevision& rev)
+{
+    if (!rev.recipe.is_object()) return false;
+    Recipe r = RecipeFromJson(rev.recipe);
+    if (r.uid.empty()) return false;
+    bool done = false;
+    for (Recipe& mine : recipes_)
+        if (mine.uid == r.uid) { mine = r; done = true; break; }
+    if (!done) recipes_.push_back(r);
+    recipeNotes_[r.uid] = "restore of rev " + std::to_string(rev.rev);
+    FD_INFO("recipe", "history: '%s' rev %d loaded as unsaved edits", r.name.c_str(), rev.rev);
+    return true;
+}
+
+void ProductSession::RecordRecipeRevisions(const std::string& source)
+{
+    const std::string dir = RecipeHistoryDir();
+    const std::string at  = RecipeHistoryStamp();   // one stamp per save
+    bool wrote = false;
+
+    const auto append = [&](const std::string& uid, const nlohmann::json& body,
+                            const char* action, const std::string& src, const std::string& note) {
+        const std::string file = RecipeHistoryFile(dir, uid);
+        if (file.empty() || !body.is_object()) return;
+        const Recipe r = RecipeFromJson(body);
+        RecipeRevision rev;
+        rev.rev     = CountRecipeRevisions(file) + 1;
+        rev.at      = at;
+        rev.by      = positionAuthor_;
+        rev.action  = action;
+        rev.source  = src;
+        rev.note    = note;
+        rev.name    = r.name;
+        rev.hash    = RecipeHashHex(RecipeStepsHash(r.steps));
+        rev.runHash = RecipeHashHex(RecipeRunHash(r, recipes_));
+        rev.steps   = static_cast<int>(CountLeafSteps(r.steps));
+        rev.recipe  = body;
+        if (AppendRecipeRevision(file, rev)) wrote = true;
+    };
+    const auto hasHistory = [&](const std::string& uid) {
+        return CountRecipeRevisions(RecipeHistoryFile(dir, uid)) > 0;
+    };
+
+    for (const Recipe& r : recipes_) {
+        const nlohmann::json cur = RecipeToJson(r);
+        const auto base = recipeBaselineByUid_.find(r.uid);
+        // History begins here for this recipe (first save after the feature,
+        // or a new product's folder): keep what it was BEFORE this save as
+        // revision 1, or the first change would have nothing to compare with.
+        if (base != recipeBaselineByUid_.end() && !hasHistory(r.uid))
+            append(r.uid, nlohmann::json::parse(base->second, nullptr, false), "baseline",
+                   "before history began", "");
+        const bool isNew   = base == recipeBaselineByUid_.end();
+        const bool changed = !isNew && cur.dump() != base->second;
+        if (!isNew && !changed) continue;
+        const auto note = recipeNotes_.find(r.uid);
+        append(r.uid, cur, isNew ? "add" : "save", source,
+               note == recipeNotes_.end() ? std::string() : note->second);
+        if (note != recipeNotes_.end()) recipeNotes_.erase(note);
+    }
+    // Deleted: in the baseline, gone from the library. The entry carries what
+    // it was, which is how it can come back.
+    for (const auto& [uid, json] : recipeBaselineByUid_) {
+        bool alive = false;
+        for (const Recipe& r : recipes_)
+            if (r.uid == uid) { alive = true; break; }
+        if (alive) continue;
+        append(uid, nlohmann::json::parse(json, nullptr, false), "delete", source, "");
+        recipeNotes_.erase(uid);
+    }
+    if (wrote) {
+        ++recipeHistoryVer_;
+        recipeRevCount_.clear();
+    }
+}
+
 // Write the in-memory recipes to the product's recipes file when a product is
 // loaded (manifest uid stamped), else config/recipes.local.json — the same
 // precedence LoadRecipesFromDisk reads with.
-void ProductSession::SaveRecipes()
+void ProductSession::SaveRecipes(const std::string& source)
 {
     // Copied steps get their own model, orphaned ones go - BEFORE the write,
     // so the file never names a model another step also owns.
@@ -354,6 +465,7 @@ void ProductSession::SaveRecipes()
     if (uid.empty()) uid = GenerateUid();
     recipesUid_ = uid;
     if (SaveRecipesFile(path, recipes_, uid)) {
+        RecordRecipeRevisions(source);   // by diff against the baseline - so before it moves
         RebaselineRecipes();
         FD_INFO("recipe", "saved %zu recipe(s) to %s", recipes_.size(), path.c_str());
     } else {
@@ -366,8 +478,9 @@ void ProductSession::SaveRecipes()
 
 void ProductSession::SaveRecipesTo(const std::string& path, const std::string& uid)
 {
-    SaveRecipesFile(path, recipes_, uid);
+    const bool ok = SaveRecipesFile(path, recipes_, uid);
     recipesUid_      = uid;
+    if (ok) RecordRecipeRevisions("save product");
     RebaselineRecipes();
 }
 
@@ -949,7 +1062,7 @@ std::string ProductSession::ApplyRecipeImport(const RecipeImportPlan& plan,
         if (!done) recipes_.push_back(r);
     }
     for (const Recipe& r : plan.add) recipes_.push_back(r);
-    SaveRecipes();   // SyncStepDetectors runs first: a replaced step's old model is swept
+    SaveRecipes(source);   // SyncStepDetectors runs first: a replaced step's old model is swept
     SaveVision();
     LoadScriptsList();
     FD_INFO("import", "%s: %zu recipe(s) added, %zu replaced, %zu placeholder position(s), "

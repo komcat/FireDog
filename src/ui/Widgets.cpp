@@ -21,6 +21,9 @@
 
 #include <algorithm>
 #include <cfloat>
+#include <system_error>
+#include <ctime>
+#include <charconv>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -1879,6 +1882,33 @@ bool TuneButton(const char* what, double& value, double& tuneBy, bool& tuneByEdi
         ImGui::EndPopup();
     }
     return changed;
+}
+
+// "2026-09-24T03:11:03.120Z" -> "2026-09-24 10:11:03" in local time; anything
+// that does not parse is shown as stored.
+std::string LocalStampOfUtc(const std::string& iso)
+{
+    // Fixed layout "YYYY-MM-DDTHH:MM:SS..." — from_chars per field, like the
+    // View Data window's bucket dates (no sscanf).
+    auto field = [&](std::size_t at, std::size_t len, int& out) {
+        if (iso.size() < at + len) return false;
+        const char* b = iso.data() + at;
+        return std::from_chars(b, b + len, out).ec == std::errc{};
+    };
+    std::tm tm{};
+    if (!field(0, 4, tm.tm_year) || !field(5, 2, tm.tm_mon) || !field(8, 2, tm.tm_mday) ||
+        !field(11, 2, tm.tm_hour) || !field(14, 2, tm.tm_min) || !field(17, 2, tm.tm_sec))
+        return iso;
+    tm.tm_year -= 1900;
+    tm.tm_mon  -= 1;
+    const time_t t = _mkgmtime(&tm);
+    if (t == static_cast<time_t>(-1)) return iso;
+    std::tm lt{};
+    localtime_s(&lt, &t);
+    char buf[32];
+    std::snprintf(buf, sizeof(buf), "%04d-%02d-%02d %02d:%02d:%02d", lt.tm_year + 1900,
+                  lt.tm_mon + 1, lt.tm_mday, lt.tm_hour, lt.tm_min, lt.tm_sec);
+    return buf;
 }
 
 } // namespace firedog

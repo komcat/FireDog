@@ -858,6 +858,10 @@ private:
     // plus a chart of one key across the parts. WndViewData.cpp.
     void DrawViewDataWindow();
     void DrawPositionHistoryWindow();   // the positions change journal + Restore
+    // Recipe History (ui/windows/WndRecipeHistory.cpp): one recipe's revisions,
+    // what each changed, Restore as unsaved edits.
+    void DrawRecipeHistoryWindow();
+    void OpenRecipeHistory(const std::string& recipeUid);
     void LoadDataRows();              // scan + flatten every dut.json under data/
     void SortDataRows();              // by dataSortCol_/dataSortAsc_ (header click, reload)
     // Run page (View menu, full-page) — programs = slots of recipes. R1.
@@ -2532,6 +2536,22 @@ private:
     std::string              posHistPath_;        // what posHistEntries_ was read from
     unsigned                 posHistVer_ = ~0u;   // session version it was read at
     std::vector<PosChange>   posHistEntries_;     // oldest first, as on disk
+    // Recipe History window. The rows are re-read when the session's history
+    // version, the folder or the chosen recipe changes; the diff when what it
+    // compares does. Not persisted.
+    bool                        showRecipeHist_ = false;
+    std::string                 recipeHistUid_;         // the recipe shown
+    std::string                 recipeHistLoadedUid_;   // ...and the one the rows are of
+    std::string                 recipeHistDir_;         // folder the rows were read from
+    unsigned                    recipeHistVer_ = ~0u;   // session version they were read at
+    std::vector<RecipeRevision> recipeHistEntries_;     // oldest first, as on disk
+    std::vector<std::pair<std::string, std::string>> recipeHistDeleted_;   // uid, last name
+    int                         recipeHistRev_ = 0;     // selected revision NUMBER, 0 = newest
+    bool                        recipeHistVsCurrent_ = false;   // diff against the editor
+    std::string                 recipeHistDiffKey_;     // what recipeHistDiff_ compares
+    std::vector<RecipeDiffRow>  recipeHistDiff_;
+    bool                        recipeHistFirst_ = false;       // nothing before the selection
+    int                         recipeHistMissingModels_ = 0;
     // Position Records window (View menu). posRecDir_ is the folder the rows
     // came from and posRecSeq_ the append counter they were read at: either
     // moving reloads, so a run that records shows up without a callback. Not

@@ -789,8 +789,29 @@ void App::DrawRecipeEditPanel()
                                   "Not run on Stop, a safety abort, or a teach run.\n"
                                   "Checked (devices connected) before the run starts.");
         }
+        // The note travels with the NEXT revision of this recipe (the Save
+        // that records it consumes it); empty is fine.
+        {
+            char note[160];
+            std::snprintf(note, sizeof(note), "%s", session_.RecipeRevisionNote(r.uid).c_str());
+            if (ImGui::InputTextWithHint("revision note", "why - kept with the next Save", note, sizeof(note)))
+                session_.SetRecipeRevisionNote(r.uid, note);
+        }
         ImGui::EndDisabled();
         ImGui::TextDisabled("uid: %s", r.uid.c_str());
+        // Revisions (docs/recipe-revision-design.md): every Save that changes
+        // this recipe appends one. The button only VIEWS, so it stays live in a run.
+        {
+            const int revs = session_.RecipeRevisionCount(r.uid);
+            ImGui::SameLine();
+            if (revs > 0) ImGui::TextDisabled("  rev %d%s", revs, session_.RecipeDirty(r) ? " + unsaved edits" : "");
+            else          ImGui::TextDisabled("  no revision yet");
+            ImGui::SameLine();
+            if (ImGui::SmallButton("History")) OpenRecipeHistory(r.uid);
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Every Save that changes this recipe keeps a revision:\n"
+                                  "who, when, what changed - and a way back.");
+        }
         ImGui::Separator();
         ImGui::TextDisabled("Select a step to edit it.");
     } else {

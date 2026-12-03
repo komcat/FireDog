@@ -522,6 +522,7 @@ void App::DrawMainWindow()
                     runEdit_ = orgOpen_;
                 if (CanUse(kRoleData)) ImGui::MenuItem("View Data", nullptr, &showData_);
                 if (CanUse(kRoleJog))  ImGui::MenuItem("Position History", nullptr, &showPosHist_);
+                if (CanAccess(Page::RecipeEdit)) ImGui::MenuItem("Recipe History", nullptr, &showRecipeHist_);
                 if (CanUse(kRoleTray)) ImGui::MenuItem("Waffle Tray window", nullptr, &showTray_);
                 if (CanUse(kRolePosRecords))
                     ImGui::MenuItem("Position Records", nullptr, &showPosRec_);

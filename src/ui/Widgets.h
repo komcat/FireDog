@@ -608,4 +608,8 @@ void OpenFolderInExplorer(const std::string& dir);
 bool TuneButton(const char* what, double& value, double& tuneBy, bool& tuneByEdited,
                 double lo = 0.0, double hi = 0.0);
 
+// "2026-09-24T03:11:03.120Z" (a journal's UTC stamp) -> "2026-09-24 10:11:03" in
+// local time; anything that does not parse is returned as stored.
+std::string LocalStampOfUtc(const std::string& iso);
+
 } // namespace firedog

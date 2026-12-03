@@ -86,7 +86,9 @@ overwrites nothing but a recipe the plan replaces, and saves every document it
 touched (positions through `SavePositions("import <file>")`, so the journal
 records them by diff). Hence both buttons are disabled while the recipes are
 dirty or `orch_.Busy()`: an export reads the step models `SyncStepDetectors`
-left on disk, and an import must not leave a half-saved state. The dialog is a
+left on disk, and an import must not leave a half-saved state. The recipes an
+import adds or replaces get a revision with the source `import <file>`
+(`docs/recipe-revision-design.md`). The dialog is a
 modal like the editor's others and closes itself if a run starts.
 
 ## 6. Known limits

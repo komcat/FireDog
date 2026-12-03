@@ -32,6 +32,7 @@
 #include "core/SavedPositions.h"
 #include "core/WaffleTray.h"
 #include "session/RecipeBundle.h"   // RecipeImportPlan
+#include "session/RecipeHistory.h"  // RecipeRevision
 #include "vision/VisionModel.h"
 
 namespace firedog {
@@ -128,10 +129,28 @@ public:
     // baseline in step; RecipesDirty is a snapshot compare (no observers, so
     // the mutable Recipes() ref above stays safe).
     void LoadRecipesFromDisk();
-    void SaveRecipes();
+    // `source` is WHY, for the revision history ("save", "import <file>"):
+    // which recipes changed is found by diff, never said by the caller.
+    void SaveRecipes(const std::string& source = "save");
     // Product "Save through the manifest" pass: write to the manifest's own
     // path/uid, then adopt that uid and re-baseline.
     void SaveRecipesTo(const std::string& path, const std::string& uid);
+
+    // ---- Recipe revisions (session/RecipeHistory.h, docs/recipe-revision-design.md)
+    // Every save appends one revision per recipe that changed, to
+    // <product>/recipe_history/<uid>.jsonl. Written ONLY by the two saves above.
+    std::string RecipeHistoryDir() const;
+    unsigned    RecipeHistoryVersion() const { return recipeHistoryVer_; }   // bumps per append
+    int         RecipeRevisionCount(const std::string& uid) const;           // cached
+    // A note for the NEXT revision of one recipe; consumed by the save that
+    // records it, dropped by a reload.
+    void        SetRecipeRevisionNote(const std::string& uid, const std::string& note);
+    std::string RecipeRevisionNote(const std::string& uid) const;
+    // Load a revision's content as UNSAVED edits (in place under its uid; a
+    // deleted recipe is added back). History is not touched: the next Save
+    // appends a revision noted "restore of rev N". False when the entry holds
+    // no usable recipe.
+    bool RestoreRecipeRevision(const RecipeRevision& rev);
     std::string RecipesDump() const;    // canonical serialization
     bool RecipesDirty() const { return RecipesDump() != recipesBaseline_; }
     // ONE recipe's unsaved state, against the same load/save moment: true when
@@ -309,6 +328,14 @@ private:
     std::string         recipesBaseline_;   // serialized state at load/save
     std::map<std::string, std::string> recipeBaselineByUid_;   // ...per recipe, by uid
     void RebaselineRecipes();   // sets BOTH baselines - the only writer of either
+    // The revision history's one writer: diffs recipes_ against
+    // recipeBaselineByUid_, so it runs after a successful write and BEFORE
+    // RebaselineRecipes.
+    void RecordRecipeRevisions(const std::string& source);
+    unsigned recipeHistoryVer_ = 0;
+    std::map<std::string, std::string> recipeNotes_;        // uid -> note for its next revision
+    mutable std::string                recipeRevCountDir_;  // what recipeRevCount_ was counted in
+    mutable std::map<std::string, int> recipeRevCount_;
 
     std::vector<Program> programs_;
     std::string          programsUid_;

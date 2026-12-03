@@ -262,6 +262,7 @@ int App::Run()
             if (showDispHelper_ && CanAccess(Page::RecipeEdit)) DrawDispenseHelperWindow();
             if (showRoiViewHelper_ && CanAccess(Page::RecipeEdit)) DrawRoiFilterViewHelperWindow();
             if (showVisionDetHelper_ && CanAccess(Page::RecipeEdit)) DrawVisionDetectHelperWindow();
+            if (showRecipeHist_ && CanAccess(Page::RecipeEdit)) DrawRecipeHistoryWindow();
             if (showMaint_ && CanAccess(Page::Oee)) DrawMaintenanceWindow();
             if (showUsers_) DrawEmployeeManager();   // checks Admin itself
             if (showPrefs_ && CanUse(kRolePrefs)) DrawPreferencesWindow();
