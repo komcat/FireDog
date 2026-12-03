@@ -10,6 +10,7 @@
 #include <cctype>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <set>
 #include <system_error>
@@ -884,6 +885,79 @@ bool ProductSession::SyncStepDetectors()
             orphans.push_back(m.uid);
     for (const std::string& uid : orphans) changed = DeleteVisionModel(uid) || changed;
     return changed;
+}
+
+std::string ProductSession::ApplyRecipeImport(const RecipeImportPlan& plan,
+                                              const std::string& source)
+{
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const auto writeBytes = [](const std::string& path, const std::string& bytes) {
+        std::ofstream f(path, std::ios::binary);
+        if (f) f.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+        f.close();
+        if (!f) FD_WARN("import", "could not write %s", path.c_str());
+        return static_cast<bool>(f);
+    };
+
+    // Detection models first, patch before record: a model whose patch could
+    // not be written arrives without one rather than naming a missing file.
+    if (!plan.models.empty()) fs::create_directories(VisionDir(), ec);
+    for (const RecipeImportModel& im : plan.models) {
+        VisionModel m = im.model;
+        if (!m.templateFile.empty() &&
+            !writeBytes(VisionDir() + "/" + m.templateFile, im.patch))
+            m.templateFile.clear();
+        if (!im.thumb.empty()) writeBytes(VisionDir() + "/" + ViewThumbFile(m.uid), im.thumb);
+        vision_.push_back(std::move(m));
+    }
+
+    // Scripts and pictures: never over a file this product already has.
+    for (const RecipeImportFile& f : plan.files) {
+        const std::string dir = f.dir == "scripts" ? scriptsDirUsed_ : PromptImagesDir();
+        if (dir.empty()) continue;
+        fs::create_directories(dir, ec);
+        const std::string path = dir + "/" + f.name;
+        if (!fs::exists(path, ec)) writeBytes(path, f.bytes);
+    }
+
+    // Positions: only the rows this product does not have (the placeholders).
+    bool posChanged = false;
+    for (const auto& [dev, list] : plan.positions) {
+        std::vector<SavedPos>& mine = positions_[dev];
+        for (const SavedPos& sp : list) {
+            const bool have = std::any_of(mine.begin(), mine.end(),
+                                          [&](const SavedPos& x) { return x.uid == sp.uid; });
+            if (have) continue;
+            mine.push_back(sp);
+            posChanged = true;
+        }
+    }
+    if (posChanged) SavePositions(source);
+
+    for (const AlignProc& a : plan.aligns) aligns_.push_back(a);
+    for (const GripProfile& g : plan.grips) grips_.push_back(g);
+    for (const WaffleTray& t : plan.trays) trays_.push_back(t);
+    if (!plan.aligns.empty()) SaveAligns();
+    if (!plan.grips.empty())  SaveGrips();
+    if (!plan.trays.empty())  SaveTrays();
+
+    for (const Recipe& r : plan.replace) {
+        bool done = false;
+        for (Recipe& mine : recipes_)
+            if (mine.uid == r.uid) { mine = r; done = true; break; }
+        if (!done) recipes_.push_back(r);
+    }
+    for (const Recipe& r : plan.add) recipes_.push_back(r);
+    SaveRecipes();   // SyncStepDetectors runs first: a replaced step's old model is swept
+    SaveVision();
+    LoadScriptsList();
+    FD_INFO("import", "%s: %zu recipe(s) added, %zu replaced, %zu placeholder position(s), "
+                      "%zu detection model(s) to teach, %zu alignment(s) / %zu grip profile(s) / "
+                      "%zu tray(s) added",
+            source.c_str(), plan.add.size(), plan.replace.size(), plan.placeholders.size(),
+            plan.models.size(), plan.aligns.size(), plan.grips.size(), plan.trays.size());
+    return plan.rootUid;
 }
 
 void ProductSession::CopyVisionTemplates(const std::string& fromDir,

@@ -406,6 +406,12 @@ CommandResult ExecAlignStation(ExecutionContext& ctx, const ParamValues& p)
             continue;
         }
         lastModel = tr.model;
+        // An imported model is never run: it counts as a miss with its own
+        // reason, so the station fails - or asks the operator, if it may.
+        if (tr.model->untaught) {
+            addErr(UntaughtModelMessage(*tr.model));
+            continue;
+        }
         // Each tier under its own light, then at its own exposure, then frames
         // taken at both.
         const AlignLighting& lt = tierLighting(tr);

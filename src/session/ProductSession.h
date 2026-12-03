@@ -31,6 +31,7 @@
 #include "core/Product.h"
 #include "core/SavedPositions.h"
 #include "core/WaffleTray.h"
+#include "session/RecipeBundle.h"   // RecipeImportPlan
 #include "vision/VisionModel.h"
 
 namespace firedog {
@@ -233,6 +234,18 @@ public:
     // Run by SaveRecipes and SaveProduct before anything is written; true when
     // the recipes or the models changed (SaveRecipes then saves the models).
     bool SyncStepDetectors();
+
+    // The ONE writer of a recipe import (session/RecipeBundle.h,
+    // docs/recipe-transfer-design.md): the plan's detection models (flagged
+    // untaught) and their patches, its scripts and pictures (only where this
+    // product has none of that name), its placeholder positions, the adopted
+    // alignments / grip profiles / trays, and the recipes - added, or replaced
+    // by uid. Everything is APPENDED; nothing of this product's is overwritten
+    // but a recipe the plan replaces. Every document it touched is saved, so no
+    // half-imported state exists: the caller refuses an import while the
+    // recipes are dirty. `source` names the file for the positions journal.
+    // Returns the root recipe's uid here.
+    std::string ApplyRecipeImport(const RecipeImportPlan& plan, const std::string& source);
 
     // Copy every current model's taught patch from `fromDir` into `toDir`.
     // Used when a new product inherits the in-memory models: a reference across

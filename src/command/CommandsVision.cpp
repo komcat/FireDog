@@ -392,6 +392,7 @@ CommandResult ExecVisionDetect(ExecutionContext& ctx, const ParamValues& p)
 
     const VisionModel* m = ctx.FindVisionModel(name);
     if (!m) return CommandResult::Fail("detection model '" + name + "' not found");
+    if (m->untaught) return CommandResult::Fail("vision_detect: " + UntaughtModelMessage(*m));
 
     // The light the model was taught under, FIRST (then the exposure - the
     // order align_station uses). A model that carries one and cannot get it
@@ -516,6 +517,7 @@ CommandResult ExecDetectObject(ExecutionContext& ctx, const ParamValues& p)
     if (!m)
         return CommandResult::Fail("detect_object: its detection model (" + uid +
                                    ") is not in this product - re-create it in the helper");
+    if (m->untaught) return CommandResult::Fail("detect_object: " + UntaughtModelMessage(*m));
 
     // P is a property of the METHOD, so a P nobody can measure is refused
     // before anything moves rather than reported as a 0 that looks real. (A

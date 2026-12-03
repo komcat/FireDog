@@ -18,6 +18,7 @@
 
 #include "command/ExecutionContext.h"   // SystemScriptPath — the standard procedures
 #include "core/Log.h"
+#include "core/PrivateNames.h"
 #include "core/Product.h"   // NowStamp - a hand-tuned nominal is stamped
 #include "vision/HalconDetector.h"   // Available() — auto stations need a licence
 
@@ -41,10 +42,7 @@ namespace {
 // to the procedure that made it.
 //
 // "algn_" + 8-hex uid + "_1" = 15 chars, inside SavedPos::name's 32.
-std::string StationPosName(const std::string& procUid, int station)
-{
-    return "algn_" + procUid + "_" + std::to_string(station);
-}
+// (the spelling is core/PrivateNames.h)
 
 bool IsOwnedStationPos(const SavedPos& sp, const std::string& procUid)
 {
@@ -55,10 +53,7 @@ bool IsOwnedStationPos(const SavedPos& sp, const std::string& procUid)
 // itself. Same convention as a station's, suffixed "_c".
 //
 // "algn_" + 8 + "_" + 8 + "_c" = 24 chars, inside SavedPos::name's 32.
-std::string NominalCamPosName(const std::string& procUid, const std::string& nomUid)
-{
-    return "algn_" + procUid + "_" + nomUid + "_c";
-}
+// (the spelling is core/PrivateNames.h)
 
 // Everything a procedure owns, by name — stations AND every nominal's poses.
 // Prefix rather than an enumeration, because the sweep runs at DELETE time and

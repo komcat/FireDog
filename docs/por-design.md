@@ -326,6 +326,11 @@ have* (off by default) for a strict mirror.
 
 ### 7.4 Translation - every uid, by name, through the same pairing the compare uses
 
+> The translator lives in `por/PorTranslate.{h,cpp}` (`PorTranslator`), shared with the
+> recipe import (`session/RecipeBundle`, `docs/recipe-transfer-design.md`). The import sets
+> `adoptModel`, so an unpaired step model arrives as a flagged copy; the deploy leaves it
+> empty and still writes `""`.
+
 The master's documents are copied and every reference rewritten from the master's uid
 to the target's uid of the same NAME, per `ParamType` - the compare's own resolution
 (§4), now writing instead of judging:

@@ -2,6 +2,7 @@
 #include "por/PorFixList.h"
 
 #include "por/PorCompare.h"            // PorCollectTwins
+#include "por/PorTranslate.h"         // IsTaughtPoint
 
 #include "command/CommandRegistry.h"
 #include "command/CommandSpec.h"
@@ -60,15 +61,6 @@ const T* ByName(const std::vector<T>& v, const std::string& name)
     return nullptr;
 }
 
-// The step holds a taught point under `name`: {"X":..,"Y":..,"Z":..}.
-bool IsTaughtPoint(const nlohmann::json& params, const std::string& name)
-{
-    const auto it = params.find(name);
-    if (it == params.end() || !it->is_object()) return false;
-    for (const char* ax : {"X", "Y", "Z"})
-        if (!it->contains(ax) || !(*it)[ax].is_number()) return false;
-    return true;
-}
 
 std::string StepName(const RecipeStep& s)
 {

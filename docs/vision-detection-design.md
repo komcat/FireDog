@@ -608,6 +608,10 @@ On a stalled feed it degrades to "detect on the latest frame" and warns once.
 
 ## 7a. `detect_object`: a recipe step that owns its detector
 
+> **Imported models.** A model that came in with a recipe file (`docs/recipe-transfer-design.md`)
+> carries `untaught`: every run refuses it until a template is taught here or the Admin presses
+> *Accept on this machine* in the teach body. The helper and the teach page still run it.
+
 `vision_detect` picks a model off a list, which is how a step ends up running an
 alignment station's private detector. `detect_object` is the recipe-step owner
 the ownership rule (§2) always anticipated: **the step owns one model**, taught

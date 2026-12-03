@@ -205,7 +205,20 @@ struct VisionModel {
     std::string templateFile;
 
     VisionReliability rel;
+
+    // IMPORTED, not taught on this machine: the model came in with a recipe
+    // bundle (session/RecipeBundle), so its ROI, filters, exposure, light and
+    // patch are another camera's. It is a starting point and never a licence:
+    // every run-time detection refuses it (UntaughtModelMessage) while the
+    // teach page and the helper still run it, so it can be tried. Cleared in
+    // two places only: a (re)taught template, and the Admin's "Accept on this
+    // machine". The same idea as SavedPos::untaught.
+    bool untaught = false;
 };
+
+// The one refusal text for running an untaught model, so a detect_object, an
+// alignment station and a grip measurement say the same thing.
+std::string UntaughtModelMessage(const VisionModel& m);
 
 // ---- a recipe step's private model ------------------------------------------
 // A detect_object step owns ONE model, named this prefix + the model's uid and

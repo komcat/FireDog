@@ -892,7 +892,9 @@ void App::DrawDetectStepThumbs(const std::string& uid, PatchTex& tmplTex, PatchT
 
     const bool haveTmpl = m && EnsurePatchTex(tmplTex, *m);
     const bool haveView = m && EnsureViewThumbTex(viewTex, *m);
-    tile(&tmplTex, haveTmpl, m ? "no template" : "no model", "template",
+    // An imported model says so under its patch: the picture is another camera's.
+    tile(&tmplTex, haveTmpl, m ? "no template" : "no model",
+         m && m->untaught ? "template - IMPORTED, not taught here" : "template",
          "What this step's detection model looks for - the patch it was\n"
          "taught on (NCC / corner). Teach it in the Vision detect helper.");
     ImGui::SameLine(0.0f, gap);

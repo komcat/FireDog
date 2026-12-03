@@ -197,6 +197,8 @@ CommandResult ExecGripMark(ExecutionContext& ctx, const ParamValues& p)
             autoErr = g->detector.empty()
                           ? "'" + g->name + "' is set to detect but names no detection model"
                           : "'" + g->name + "' names no detection model '" + g->detector + "'";
+        else if (model->untaught)
+            autoErr = UntaughtModelMessage(*model);
         else if (std::string why; !HalconDetector::Available(&why))
             autoErr = "cannot run detection model '" + model->name + "': " + why;
     }

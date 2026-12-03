@@ -522,6 +522,19 @@ private:
                               float tileH);
     std::string AutoNickname(const RecipeStep& s) const;   // live label from params
     void DrawRecipeTreeToolbar(Recipe& r, bool canEdit);   // move/delete row
+    // Recipe export / import (ui/pages/RecipeTransfer.cpp, session/RecipeBundle,
+    // docs/recipe-transfer-design.md). Both buttons need a clean, idle document:
+    // an export reads the step models SyncStepDetectors left on disk, and an
+    // import saves everything it writes. `id` keeps the two button sets apart
+    // (the step toolbar, and Import alone beside Paste for an empty library).
+    void DrawRecipeTransferButtons(const char* id, bool withExport);
+    void DrawRecipeTransferMessage();   // the last export / import, under the list's buttons
+    void DrawRecipeImportModal();
+    void ExportSelectedRecipe();
+    void RefreshRecipeImportFiles();
+    void LoadRecipeImportFile();        // edImportSel_ -> bundle + default actions + plan
+    void ReplanRecipeImport();          // against the document as it is now
+    void ApplyRecipeImportNow();
     void DrawRecipePalette(Recipe& r, bool canEdit);
     // Under the palette: every ctx key the recipe's steps declare they write
     // (CommandSpec::outputs), in run order, locations marked with their device;
@@ -1660,6 +1673,17 @@ private:
     bool edOpenDeleteRecipe_  = false;
     bool edOpenDeleteStep_    = false;
     bool edOpenTagRecipe_     = false;
+    // Recipe import dialog + the export / import result line. Runtime only.
+    bool                     edOpenImport_   = false;
+    std::vector<std::string> edImportFiles_;          // *.fdrecipe in the transfer folder
+    int                      edImportSel_    = -1;
+    bool                     edImportLoaded_ = false;
+    std::string              edImportErr_;
+    RecipeBundle             edImportBundle_;
+    std::map<std::string, RecipeImportAction> edImportActions_;   // by source recipe uid
+    RecipeImportPlan         edImportPlan_;
+    std::string              edTransferMsg_;
+    bool                     edTransferBad_  = false;
     char edNameBuf_[64]       = "";
     char edSearchBuf_[64]     = "";      // palette search filter
     // Step tree filter: matching rows are tinted, the rest dimmed - nothing is

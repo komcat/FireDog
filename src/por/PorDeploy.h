@@ -20,6 +20,7 @@
 
 #include "por/PorFixList.h"
 #include "por/PorSide.h"
+#include "por/PorTranslate.h"   // PorTranslateOut, PorPlaceholder - the shared translator
 
 #include <string>
 #include <vector>
@@ -49,34 +50,25 @@ struct PorPlanItem {
     std::string   detail;
 };
 
-struct PorPlaceholder {
-    std::string device, name, uid;
-    std::vector<std::string> uses;   // "recipe 'Load' > 3 move_to_position"
-};
-
-struct PorDeployPlan {
+// warnings, positions (the target's, plus the placeholders), placeholders,
+// untaughtPoints / untaughtModels and the carried counts are the translator's
+// own output (PorTranslateOut). The warnings: what the plan could not translate
+// outside the deck (a recipe no program runs, referring to something the target
+// lacks) - written as the master had it, listed so nobody is surprised.
+struct PorDeployPlan : PorTranslateOut {
     // Why a deploy may not run (§7.2): fix-list items a deploy cannot carry,
     // plus whole-side conditions (no product on the master, none on the target
     // yet - a first deploy comes in phase 4d).
     std::vector<PorFixItem>  blockers;
-    // What the plan could not translate outside the deck (a recipe no program
-    // runs, referring to something the target lacks): written as the master had
-    // it, listed here so nobody is surprised.
-    std::vector<std::string> warnings;
 
     // ---- The documents a deploy would write (the target's whole files) ----
     std::vector<Recipe>      recipes;
     std::vector<Program>     programs;
-    SavedPosMap              positions;   // the target's, plus the placeholders
     std::vector<std::string> scripts;     // product script file names to copy from the master
     std::vector<std::string> images;      // product prompt pictures to copy
 
     // ---- The preview ----
     std::vector<PorPlanItem>    recipeItems, programItems, fileItems;
-    std::vector<PorPlaceholder> placeholders;
-    std::vector<std::string>    untaughtPoints;   // "recipe 'Load' > 2.1 detect_object: view_point"
-    std::vector<std::string>    untaughtModels;
-    int carriedPoints = 0, carriedModels = 0;
 
     bool Blocked() const { return !blockers.empty(); }
 };

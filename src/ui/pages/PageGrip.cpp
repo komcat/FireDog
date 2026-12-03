@@ -43,6 +43,7 @@
 #include "command/ExecutionContext.h"   // SystemScriptPath - the standard procedure
 #include "core/DeviceReg.h"
 #include "core/Log.h"
+#include "core/PrivateNames.h"
 #include "core/Product.h"               // GenerateUid / NowStamp
 #include "ui/Widgets.h"
 #include "vision/HalconDetector.h"      // Available() - detection needs a licence
@@ -71,10 +72,7 @@ constexpr unsigned int kObjBoxCol = IM_COL32(90, 220, 235, 200);
 // back to the profile that made it.
 //
 // "grip_" + 8 + "_i" = 15 chars, inside SavedPos::name's 32.
-std::string GripPosName(const std::string& gripUid)
-{
-    return "grip_" + gripUid + "_i";
-}
+// (the spelling is core/PrivateNames.h)
 
 } // namespace
 

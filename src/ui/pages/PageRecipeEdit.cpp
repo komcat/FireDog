@@ -295,6 +295,10 @@ void App::DrawRecipeEditPanel()
         }
     }
     ImGui::EndDisabled();
+    // Import sits here too: the step toolbar (where Export is) only exists once
+    // a recipe is selected, and an empty library must still be able to import.
+    ImGui::SameLine();
+    DrawRecipeTransferButtons("list", false);
     // Filing: Hide/Show flips the selected recipe's `hidden` flag, Tag opens
     // the tag modal. Both edit the recipe (dirty like a rename) and neither
     // touches the filter below — hiding a recipe and choosing not to look at
@@ -320,6 +324,7 @@ void App::DrawRecipeEditPanel()
         }
     }
     ImGui::EndDisabled();
+    DrawRecipeTransferMessage();   // the last export / import, until dismissed
     // The filter. Every tag in the library is offered, so a tag typed once is
     // picked from a list ever after, and "show"/"hide" says which way the
     // chosen tag cuts. Persisted in UiSettings: it is how THIS operator looks
@@ -851,6 +856,7 @@ void App::DrawRecipeEditPanel()
     if (edOpenDeleteRecipe_) { ImGui::OpenPopup("Delete Recipe"); edOpenDeleteRecipe_ = false; }
     if (edOpenDeleteStep_)   { ImGui::OpenPopup("Delete Step");   edOpenDeleteStep_   = false; }
     if (edOpenTagRecipe_)    { ImGui::OpenPopup("Tag Recipe");    edOpenTagRecipe_    = false; }
+    DrawRecipeImportModal();
     const ImGuiViewport* vp = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
     if (ImGui::BeginPopupModal("Rename Recipe", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
@@ -1342,6 +1348,9 @@ void App::DrawRecipeTreeToolbar(Recipe& r, bool canEdit)
         ToggleSelectedStepsEnabled(r);
     ImGui::EndDisabled();
     ImGui::EndDisabled();   // canEdit
+    // Export this recipe to a file / import one (RecipeTransfer.cpp).
+    ToolGroupGap();
+    DrawRecipeTransferButtons("step", true);
 }
 
 // Siblings only: every selected row (descendants of another dropped) in ONE

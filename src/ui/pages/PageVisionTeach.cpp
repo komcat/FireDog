@@ -26,7 +26,9 @@
 #include "imgui.h"
 
 #include "core/Log.h"
+#include "core/PrivateNames.h"
 #include "core/Product.h"          // GenerateUid
+#include "ui/Theme.h"              // kTeachOrange - an imported model
 #include "ui/Widgets.h"
 #include "vision/FocusMetric.h"    // RgbToGray8 — the matched-location crop
 #include "vision/HalconDetector.h"
@@ -96,12 +98,7 @@ float LabelledItemWidth()
 // Tier 1 keeps the original `vdet_<procUid>_<station>`, so every procedure
 // taught before tiers existed still finds its model; tiers 2 and 3 append
 // `_t<tier>`.
-std::string StationDetectorName(const std::string& procUid, int station, int tier = 1)
-{
-    std::string n = "vdet_" + procUid + "_" + std::to_string(station);
-    if (tier > 1) n += "_t" + std::to_string(tier);
-    return n;
-}
+// (the spelling is core/PrivateNames.h)
 
 // And once more for a gripped object. Private to the profile for the third
 // time and for the same reason: the patch is cut at the inspect pose, through
@@ -111,10 +108,7 @@ std::string StationDetectorName(const std::string& procUid, int station, int tie
 // two-mark form is the MANUAL alternative to having one, never a pair of them.
 //
 // "vdet_grip_" + 8 = 18 chars.
-std::string GripDetectorName(const std::string& gripUid)
-{
-    return "vdet_grip_" + gripUid;
-}
+// (the spelling is core/PrivateNames.h)
 
 // The corner form's two halves, plus the diagram they share. File-scope helpers
 // rather than more branches inline: they hold no state (every value is a
@@ -904,6 +898,7 @@ void App::DrawVisionTeachImage(VisionModel& m)
                     std::string err;
                     if (workflow_.TeachDetector(m, session_.VisionDir(), r, &tw, &th, &err)) {
                         m.templateFile = m.uid + ".pgm";
+                        m.untaught     = false;   // taught HERE now (an imported model)
                         m.ncc.tmplW    = tw;
                         m.ncc.tmplH    = th;
                         m.method       = "ncc";
@@ -1956,6 +1951,29 @@ void App::DrawVisionTeachBody(VisionModel& m, bool runControls)
     constexpr float kMinImageW  = 240.0f;
     constexpr float kMinParamW  = 200.0f;
     constexpr float kMinResultW = 160.0f;
+
+    // An IMPORTED model (session/RecipeBundle): another camera's settings and
+    // patch. It can be tried here like any model; every run refuses it until a
+    // template is taught here or the Admin accepts it as it is. One of the two
+    // places the flag is cleared (the other is the template teach below).
+    if (m.untaught) {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(kTeachOrange, "IMPORTED - not taught on this machine.");
+        ImGui::SameLine();
+        ImGui::TextDisabled("Check the view, light and exposure, run a detection, then");
+        ImGui::SameLine();
+        const bool may = CanAccess(Page::VisionTeach) && !orch_.Busy();
+        ImGui::BeginDisabled(!may);
+        if (ImGui::Button("Accept on this machine")) {
+            m.untaught = false;
+            FD_INFO("vision", "'%s': accepted on this machine as imported", m.name.c_str());
+        }
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("%s", may ? "The model's settings and patch are good on this camera as they are.\n"
+                                          "Runs stop refusing it. Save the model afterwards."
+                                        : "Admin only, and not while a run is active");
+    }
 
     const float bodyH  = ImGui::GetContentRegionAvail().y;
     const float totalW = ImGui::GetContentRegionAvail().x;

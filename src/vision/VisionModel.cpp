@@ -457,6 +457,13 @@ std::string VisionFilterSummary(const VisionModel& m)
     return s;
 }
 
+std::string UntaughtModelMessage(const VisionModel& m)
+{
+    return "detection model '" + m.name + "' was imported from another machine and is not "
+           "taught on this one - re-teach it, or try it and press Accept on this machine "
+           "(Vision teach, Admin)";
+}
+
 // ---- lookup --------------------------------------------------------------
 
 const VisionModel* FindVisionModel(const std::vector<VisionModel>& list,
@@ -496,6 +503,7 @@ nlohmann::json VisionModelToJson(const VisionModel& m)
     j["edge"]          = EdgeToJson(m.edge);
     j["template_file"] = m.templateFile;
     j["reliability"]   = RelToJson(m.rel);
+    if (m.untaught) j["untaught"] = true;
     return j;
 }
 
@@ -525,6 +533,7 @@ VisionModel VisionModelFromJson(const nlohmann::json& j)
     if (j.contains("corner"))      m.corner = CornerFromJson(j["corner"]);
     if (j.contains("edge"))        m.edge   = EdgeFromJson(j["edge"]);
     if (j.contains("reliability")) m.rel    = RelFromJson(j["reliability"]);
+    m.untaught = j.value("untaught", false);
     return m;
 }
 

@@ -148,9 +148,17 @@ CommandResult ExecDatumReference(ExecutionContext& ctx, const ParamValues& p,
     const double refE3y  = p.GetDouble("ref_e3_ly");
     const bool   haveRef3 = refSpan > 0.0 && (refE3x != 0.0 || refE3y != 0.0);
 
-    for (int i = 1; i <= n; ++i)
+    for (int i = 1; i <= n; ++i) {
         if (const std::string why = PointUntaught(p, i); !why.empty())
             return CommandResult::Fail("datum '" + name + "': " + why);
+        // An imported model, before the first point moves (detect_object would
+        // refuse it too - but only once E1 had already been driven to).
+        const VisionModel* m =
+            ctx.FindVisionModel(p.GetString(("model" + std::to_string(i)).c_str()));
+        if (m && m->untaught)
+            return CommandResult::Fail("datum '" + name + "': E" + std::to_string(i) + ": " +
+                                       UntaughtModelMessage(*m));
+    }
 
     // ---- 1 the points ----------------------------------------------------------
     // Each found point goes to the progress slot at once, so the Aux view shows
